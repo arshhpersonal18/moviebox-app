@@ -26,15 +26,22 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +56,25 @@ fun SettingsScreen(contentPadding: PaddingValues) {
     val context = LocalContext.current
     var serverId by remember { mutableStateOf(Store.defaultServerId(context)) }
     var message by remember { mutableStateOf<String?>(null) }
+    var latestRelease by remember { mutableStateOf<Pair<String, String>?>(null) }
+
+    LaunchedEffect(Unit) {
+        latestRelease = withContext(Dispatchers.IO) {
+            runCatching {
+                val conn = URL("https://api.github.com/repos/arshhpersonal18/moviebox-app/releases/latest")
+                    .openConnection() as HttpURLConnection
+                conn.connectTimeout = 6000
+                conn.readTimeout = 6000
+                conn.setRequestProperty("Accept", "application/vnd.github+json")
+                if (conn.responseCode in 200..299) {
+                    val obj = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                    val tag = obj.optString("tag_name").removePrefix("v")
+                    val url = obj.optString("html_url")
+                    if (tag.isNotEmpty() && url.isNotEmpty()) tag to url else null
+                } else null
+            }.getOrNull()
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -170,6 +196,14 @@ fun SettingsScreen(contentPadding: PaddingValues) {
             )
         }
         LinkRow("Source code & releases", "github.com/arshhpersonal18/moviebox-app", Icons.Outlined.Code)
+        latestRelease?.let { (tag, url) ->
+            val isNewer = tag != BuildConfig.VERSION_NAME
+            LinkRow(
+                label = if (isNewer) "Update available: v$tag" else "Release status — Up to date (v$tag)",
+                url = url,
+                icon = Icons.Outlined.SystemUpdate
+            )
+        }
         LinkRow("Developer — Instagram", "instagram.com/arshhispro", Icons.Outlined.Person)
         LinkRow("Developer — Portfolio", "arshit-gautam.de5.net", Icons.Outlined.Language)
         Text(

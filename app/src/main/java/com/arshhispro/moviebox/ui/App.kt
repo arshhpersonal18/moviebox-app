@@ -1,5 +1,10 @@
 package com.arshhispro.moviebox.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
@@ -17,6 +22,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
@@ -62,13 +68,23 @@ private val tabs = listOf(
 )
 
 @Composable
-fun MovieboxApp() {
+fun MovieboxApp(
+    deepLink: Pair<String, Int>? = null,
+    onDeepLinkConsumed: () -> Unit = {}
+) {
     val context = LocalContext.current
     val backstack = remember { mutableStateListOf<Screen>(Screen.Home) }
     val current = backstack.last()
 
     fun push(screen: Screen) {
         if (backstack.lastOrNull() != screen) backstack.add(screen)
+    }
+
+    LaunchedEffect(deepLink) {
+        if (deepLink != null) {
+            push(Screen.Detail(deepLink.first, deepLink.second))
+            onDeepLinkConsumed()
+        }
     }
 
     fun pop() {
@@ -115,8 +131,15 @@ fun MovieboxApp() {
         }
     ) { padding ->
         val contentPadding = if (showBottomBar) padding else PaddingValues(0.dp)
-        when (val screen = current) {
-            is Screen.Home -> HomeScreen(
+        AnimatedContent(
+            targetState = current,
+            transitionSpec = {
+                fadeIn(animationSpec = tween(220)) togetherWith fadeOut(animationSpec = tween(160))
+            },
+            label = "screen_transition"
+        ) { screen ->
+            when (screen) {
+                is Screen.Home -> HomeScreen(
                 contentPadding = contentPadding,
                 onOpen = { item -> push(Screen.Detail(item.type, item.id)) },
                 onOpenGenre = { type, id, name -> push(Screen.Genre(type, id, name)) }
@@ -166,6 +189,7 @@ fun MovieboxApp() {
                     Store.addHistory(context, t, id, title, poster)
                 }
             )
+            }
         }
     }
 }
