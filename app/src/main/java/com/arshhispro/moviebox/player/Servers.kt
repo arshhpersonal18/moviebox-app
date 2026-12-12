@@ -57,6 +57,42 @@ object Servers {
             movie = { id -> "https://vidsrc.xyz/embed/movie/$id" },
             tv = { id, s, e -> "https://vidsrc.xyz/embed/tv/$id/$s/$e" },
             extraHosts = listOf("vidsrc.in", "vidsrc.net")
+        ),
+        EmbedServer(
+            id = "vidapi",
+            name = "VidAPI",
+            movie = { id -> "https://vidapi.xyz/embed/movie/$id" },
+            tv = { id, s, e -> "https://vidapi.xyz/embed/tv/$id/$s/$e" }
+        ),
+        EmbedServer(
+            id = "autoembed",
+            name = "AutoEmbed",
+            movie = { id -> "https://player.autoembed.cc/embed/movie/$id" },
+            tv = { id, s, e -> "https://player.autoembed.cc/embed/tv/$id/$s/$e" }
+        ),
+        EmbedServer(
+            id = "multiembed",
+            name = "MultiEmbed",
+            movie = { id -> "https://multiembed.mov/?video_id=$id&tmdb=1" },
+            tv = { id, s, e -> "https://multiembed.mov/?video_id=$id&tmdb=1&s=$s&e=$e" }
+        ),
+        EmbedServer(
+            id = "twoembed",
+            name = "2Embed",
+            movie = { id -> "https://www.2embed.cc/embed/$id" },
+            tv = { id, s, e -> "https://www.2embed.cc/embedtv/$id&s=$s&e=$e" }
+        ),
+        EmbedServer(
+            id = "moviesapi",
+            name = "MoviesAPI",
+            movie = { id -> "https://moviesapi.club/movie/$id" },
+            tv = { id, s, e -> "https://moviesapi.club/tv/$id-$s-$e" }
+        ),
+        EmbedServer(
+            id = "nontongo",
+            name = "Nontongo",
+            movie = { id -> "https://www.nontongo.win/embed/movie/$id" },
+            tv = { id, s, e -> "https://www.nontongo.win/embed/tv/$id/$s/$e" }
         )
     )
 

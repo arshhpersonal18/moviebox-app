@@ -46,22 +46,50 @@ import com.arshhispro.moviebox.data.Tmdb
 @Composable
 fun MovieboxLogo(modifier: Modifier = Modifier, size: Int = 36) {
     Canvas(modifier = modifier.size(size.dp)) {
-        val stroke = this.size.minDimension * 0.085f
-        val pad = stroke * 1.2f
-        drawRoundRect(
-            color = Palette.Cyan,
-            topLeft = Offset(pad, pad),
-            size = Size(this.size.width - pad * 2, this.size.height - pad * 2),
-            cornerRadius = CornerRadius(this.size.minDimension * 0.22f, this.size.minDimension * 0.22f),
-            style = Stroke(width = stroke)
-        )
-        val path = Path().apply {
-            moveTo(this@Canvas.size.width * 0.40f, this@Canvas.size.height * 0.32f)
-            lineTo(this@Canvas.size.width * 0.68f, this@Canvas.size.height * 0.50f)
-            lineTo(this@Canvas.size.width * 0.40f, this@Canvas.size.height * 0.68f)
+        val w = this.size.width
+        val h = this.size.height
+        val stroke = this.size.minDimension * 0.065f
+
+        val hex = Path().apply {
+            moveTo(w * 0.50f, h * 0.10f)
+            lineTo(w * 0.86f, h * 0.29f)
+            lineTo(w * 0.86f, h * 0.71f)
+            lineTo(w * 0.50f, h * 0.90f)
+            lineTo(w * 0.14f, h * 0.71f)
+            lineTo(w * 0.14f, h * 0.29f)
             close()
         }
-        drawPath(path = path, color = Palette.Cyan)
+        drawPath(
+            path = hex,
+            color = Palette.Cyan,
+            style = Stroke(width = stroke, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+        )
+
+        val mPath = Path().apply {
+            moveTo(w * 0.29f, h * 0.66f)
+            lineTo(w * 0.29f, h * 0.37f)
+            lineTo(w * 0.50f, h * 0.56f)
+            lineTo(w * 0.71f, h * 0.37f)
+            lineTo(w * 0.71f, h * 0.66f)
+        }
+        drawPath(
+            path = mPath,
+            color = Palette.Paper,
+            style = Stroke(
+                width = stroke * 1.2f,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                join = androidx.compose.ui.graphics.StrokeJoin.Round
+            )
+        )
+
+        val diamond = Path().apply {
+            moveTo(w * 0.50f, h * 0.24f)
+            lineTo(w * 0.57f, h * 0.32f)
+            lineTo(w * 0.50f, h * 0.40f)
+            lineTo(w * 0.43f, h * 0.32f)
+            close()
+        }
+        drawPath(path = diamond, color = Palette.Cyan)
     }
 }
 
