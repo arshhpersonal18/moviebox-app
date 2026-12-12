@@ -12,8 +12,6 @@ object Store {
     private fun prefs(ctx: Context): SharedPreferences =
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    // --- favorites ---------------------------------------------------------
-
     fun favoriteKeys(ctx: Context): Set<String> =
         prefs(ctx).getStringSet("favorites", emptySet()) ?: emptySet()
 
@@ -27,8 +25,6 @@ object Store {
         prefs(ctx).edit().putStringSet("favorites", current).apply()
         return added
     }
-
-    // --- history (recently played) ----------------------------------------
 
     fun history(ctx: Context): List<HistoryEntry> {
         val raw = prefs(ctx).getString("history", null) ?: return emptyList()
@@ -68,16 +64,12 @@ object Store {
         prefs(ctx).edit().remove("history").apply()
     }
 
-    // --- settings ----------------------------------------------------------
-
     fun defaultServerId(ctx: Context): String =
         prefs(ctx).getString("server", "vidlink") ?: "vidlink"
 
     fun setDefaultServerId(ctx: Context, id: String) {
         prefs(ctx).edit().putString("server", id).apply()
     }
-
-    // --- search history ----------------------------------------------------
 
     fun lastQueries(ctx: Context): List<String> {
         val raw = prefs(ctx).getString("queries", null) ?: return emptyList()

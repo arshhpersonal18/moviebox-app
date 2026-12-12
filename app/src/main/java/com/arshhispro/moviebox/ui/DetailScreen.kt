@@ -101,7 +101,7 @@ fun DetailScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Backdrop header
+
         item {
             Box(
                 modifier = Modifier
@@ -137,7 +137,6 @@ fun DetailScreen(
             }
         }
 
-        // Title block
         item {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 Text(
@@ -175,7 +174,6 @@ fun DetailScreen(
             }
         }
 
-        // Actions
         item {
             Row(
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -229,7 +227,6 @@ fun DetailScreen(
             }
         }
 
-        // Overview
         if (d.item.overview.isNotBlank()) {
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
@@ -248,7 +245,6 @@ fun DetailScreen(
             }
         }
 
-        // Cast
         if (d.cast.isNotEmpty()) {
             item {
                 Column {
@@ -300,7 +296,6 @@ fun DetailScreen(
             }
         }
 
-        // Seasons + episodes (TV)
         if (type == "tv" && d.seasons.isNotEmpty()) {
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
@@ -346,7 +341,6 @@ fun DetailScreen(
             }
         }
 
-        // Similar
         if (d.similar.isNotEmpty()) {
             item {
                 MediaRow("More like this", d.similar, onOpenSimilar)

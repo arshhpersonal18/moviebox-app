@@ -1,12 +1,5 @@
 package com.arshhispro.moviebox.player
 
-/**
- * Embed providers curated from the original web app's rack of nine, plus
- * replacements for providers that died (vidbinge/embed.su parked, vidsrc.cc
- * unreachable, vidsrc.pro/autoembed DNS gone). Every entry here was verified
- * live from this environment — 200 response, real player markup, movie and
- * TV routes both checked.
- */
 data class EmbedServer(
     val id: String,
     val name: String,
@@ -17,7 +10,6 @@ data class EmbedServer(
     fun url(type: String, tmdbId: Int, season: Int = 1, episode: Int = 1): String =
         if (type == "tv") tv(tmdbId, season, episode) else movie(tmdbId)
 
-    /** Hosts owned by this server — everything else leaves the app. */
     val hosts: List<String>
         get() = (listOf(
             movie(0).removePrefix("https://").substringBefore('/'),

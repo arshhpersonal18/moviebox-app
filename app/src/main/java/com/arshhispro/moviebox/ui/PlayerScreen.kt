@@ -175,7 +175,7 @@ fun PlayerScreen(
     }
 
     Column(Modifier.fillMaxSize().background(Palette.Ink)) {
-        // Top bar
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -352,7 +352,6 @@ fun PlayerScreen(
             Spacer(Modifier.height(3.dp))
         }
 
-        // The WebView — recreated whenever the embed URL changes.
         Box(Modifier.weight(1f).fillMaxWidth()) {
             key(playerUrl) {
                 AndroidView(
@@ -413,7 +412,7 @@ fun PlayerScreen(
                                 ): Boolean {
                                     val url = request?.url ?: return false
                                     val scheme = url.scheme?.lowercase()
-                                    // Block non-web schemes (intent://, market://) and popups
+
                                     if (scheme != "http" && scheme != "https") return true
                                     return false
                                 }
@@ -525,7 +524,6 @@ fun PlayerScreen(
             }
         }
 
-        // Server strip
         Row(
             modifier = Modifier
                 .fillMaxWidth()
