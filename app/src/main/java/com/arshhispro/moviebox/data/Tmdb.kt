@@ -11,6 +11,7 @@ import java.net.URLEncoder
 object Tmdb {
 
     const val IMG = "https://image.tmdb.org/t/p/w500"
+    const val IMG_W780 = "https://image.tmdb.org/t/p/w780"
     const val IMG_ORIGINAL = "https://image.tmdb.org/t/p/original"
     const val IMG_W185 = "https://image.tmdb.org/t/p/w185"
 
@@ -19,7 +20,7 @@ object Tmdb {
 
     private val cache = object : LinkedHashMap<String, Pair<Long, String>>(64, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, String>>) =
-            size > 150
+            size > 200
     }
 
     private fun endpoint(
@@ -98,6 +99,8 @@ object Tmdb {
         }
         val genreIds = o.optJSONArray("genre_ids")?.let { arr ->
             (0 until arr.length()).map { arr.getInt(it) }
+        } ?: o.optJSONArray("genres")?.let { arr ->
+            (0 until arr.length()).mapNotNull { arr.optJSONObject(it)?.optInt("id")?.takeIf { id -> id > 0 } }
         } ?: emptyList()
         return MediaItem(
             id = o.getInt("id"),
@@ -121,23 +124,81 @@ object Tmdb {
         }
     }
 
-    suspend fun trending(type: String = "all", timeWindow: String = "day"): List<MediaItem> =
-        parseResults(fetchJson("/trending/$type/$timeWindow"))
+    private fun parsePaged(obj: JSONObject, defaultType: String? = null): PaginatedResult =
+        PaginatedResult(
+            items = parseResults(obj, defaultType),
+            page = obj.optInt("page", 1),
+            totalPages = obj.optInt("total_pages", 1).coerceAtLeast(1)
+        )
 
-    suspend fun popularMovies(): List<MediaItem> =
-        parseResults(fetchJson("/movie/popular"), "movie")
+    suspend fun trending(type: String = "all", timeWindow: String = "day", page: Int = 1): List<MediaItem> =
+        parseResults(fetchJson("/trending/$type/$timeWindow", mapOf("page" to page.toString())), if (type == "all") null else type)
 
-    suspend fun topRatedMovies(): List<MediaItem> =
-        parseResults(fetchJson("/movie/top_rated"), "movie")
+    suspend fun popularMovies(page: Int = 1): List<MediaItem> =
+        parseResults(fetchJson("/movie/popular", mapOf("page" to page.toString())), "movie")
 
-    suspend fun nowPlaying(): List<MediaItem> =
-        parseResults(fetchJson("/movie/now_playing"), "movie")
+    suspend fun topRatedMovies(page: Int = 1): List<MediaItem> =
+        parseResults(fetchJson("/movie/top_rated", mapOf("page" to page.toString())), "movie")
 
-    suspend fun popularTv(): List<MediaItem> =
-        parseResults(fetchJson("/tv/popular"), "tv")
+    suspend fun nowPlaying(page: Int = 1): List<MediaItem> =
+        parseResults(fetchJson("/movie/now_playing", mapOf("page" to page.toString())), "movie")
 
-    suspend fun topRatedTv(): List<MediaItem> =
-        parseResults(fetchJson("/tv/top_rated"), "tv")
+    suspend fun upcomingMovies(page: Int = 1): List<MediaItem> {
+        val today = java.time.LocalDate.now().toString()
+        val tomorrow = java.time.LocalDate.now().plusDays(1).toString()
+        return parseResults(
+            fetchJson(
+                "/discover/movie",
+                mapOf(
+                    "primary_release_date.gte" to tomorrow,
+                    "sort_by" to "popularity.desc",
+                    "page" to page.toString()
+                )
+            ),
+            "movie"
+        ).filter { item ->
+            val d = item.date
+            d != null && d > today
+        }
+    }
+
+    suspend fun popularTv(page: Int = 1): List<MediaItem> =
+        parseResults(fetchJson("/tv/popular", mapOf("page" to page.toString())), "tv")
+
+    suspend fun topRatedTv(page: Int = 1): List<MediaItem> =
+        parseResults(fetchJson("/tv/top_rated", mapOf("page" to page.toString())), "tv")
+
+    /**
+     * Japanese Animation discovery using TMDB's Animation genre (16) + original_language=ja
+     * to avoid classifying Western animated titles as Anime.
+     */
+    suspend fun animeSeries(page: Int = 1, sortBy: String = "popularity.desc"): PaginatedResult =
+        parsePaged(
+            fetchJson(
+                "/discover/tv",
+                mapOf(
+                    "with_genres" to "16",
+                    "with_original_language" to "ja",
+                    "sort_by" to sortBy,
+                    "page" to page.toString()
+                )
+            ),
+            "tv"
+        )
+
+    suspend fun animeMovies(page: Int = 1, sortBy: String = "popularity.desc"): PaginatedResult =
+        parsePaged(
+            fetchJson(
+                "/discover/movie",
+                mapOf(
+                    "with_genres" to "16",
+                    "with_original_language" to "ja",
+                    "sort_by" to sortBy,
+                    "page" to page.toString()
+                )
+            ),
+            "movie"
+        )
 
     suspend fun discover(type: String, genreId: Int, page: Int = 1): List<MediaItem> =
         parseResults(
@@ -145,8 +206,37 @@ object Tmdb {
             type
         )
 
+    suspend fun discoverPaged(
+        type: String,
+        genreId: Int? = null,
+        sortBy: String = "popularity.desc",
+        page: Int = 1
+    ): PaginatedResult {
+        val params = buildMap {
+            put("sort_by", sortBy)
+            put("page", page.toString())
+            if (genreId != null) put("with_genres", genreId.toString())
+            if (sortBy.startsWith("vote_average")) put("vote_count.gte", "200")
+        }
+        return parsePaged(fetchJson("/discover/$type", params), type)
+    }
+
     suspend fun search(query: String, page: Int = 1): List<MediaItem> =
         parseResults(fetchJson("/search/multi", mapOf("query" to query, "page" to page.toString())))
+
+    suspend fun searchPaged(
+        query: String,
+        type: String = "multi",
+        page: Int = 1
+    ): PaginatedResult {
+        val path = when (type) {
+            "movie" -> "/search/movie"
+            "tv" -> "/search/tv"
+            else -> "/search/multi"
+        }
+        val defaultType = if (type == "movie" || type == "tv") type else null
+        return parsePaged(fetchJson(path, mapOf("query" to query, "page" to page.toString())), defaultType)
+    }
 
     suspend fun genres(type: String): List<Pair<Int, String>> {
         val obj = fetchJson("/genre/$type/list")
@@ -160,13 +250,17 @@ object Tmdb {
     suspend fun details(type: String, id: Int): MediaDetails {
         val o = fetchJson(
             "/$type/$id",
-            mapOf("append_to_response" to "credits,similar")
+            mapOf("append_to_response" to "credits,similar,recommendations")
         )
         val item = parseItem(o, type)
         val genres = o.optJSONArray("genres")?.let { arr ->
             (0 until arr.length()).map { arr.getJSONObject(it).getString("name") }
         } ?: emptyList()
-        val runtime = if (type == "movie") o.optInt("runtime", 0).takeIf { it > 0 } else null
+        val runtime = if (type == "movie") {
+            o.optInt("runtime", 0).takeIf { it > 0 }
+        } else {
+            o.optJSONArray("episode_run_time")?.optInt(0)?.takeIf { it > 0 }
+        }
         val tagline = o.optString("tagline").ifEmpty { null }
 
         val seasons = if (type == "tv") {
@@ -185,7 +279,7 @@ object Tmdb {
         } else emptyList()
 
         val cast = o.optJSONObject("credits")?.optJSONArray("cast")?.let { arr ->
-            (0 until minOf(arr.length(), 15)).map { i ->
+            (0 until minOf(arr.length(), 18)).map { i ->
                 val c = arr.getJSONObject(i)
                 CastMember(
                     name = c.getString("name"),
@@ -195,9 +289,11 @@ object Tmdb {
             }
         } ?: emptyList()
 
-        val similar = o.optJSONObject("similar")?.let { parseResults(it, type) } ?: emptyList()
+        val recs = o.optJSONObject("recommendations")?.let { parseResults(it, type) }.orEmpty()
+        val sim = o.optJSONObject("similar")?.let { parseResults(it, type) }.orEmpty()
+        val combinedRelated = (recs + sim).distinctBy { "${it.type}:${it.id}" }
 
-        return MediaDetails(item, genres, runtime, tagline, seasons, cast, similar)
+        return MediaDetails(item, genres, runtime, tagline, seasons, cast, combinedRelated)
     }
 
     suspend fun seasonEpisodes(tvId: Int, season: Int): List<Episode> {

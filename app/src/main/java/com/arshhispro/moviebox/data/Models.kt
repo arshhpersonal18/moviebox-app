@@ -51,5 +51,17 @@ data class HistoryEntry(
     val id: Int,
     val title: String,
     val posterPath: String?,
-    val timestamp: Long
+    val timestamp: Long,
+    val backdropPath: String? = null,
+    val seasonNumber: Int? = null,
+    val episodeNumber: Int? = null,
+    val episodeName: String? = null
 )
+
+data class PaginatedResult(
+    val items: List<MediaItem>,
+    val page: Int,
+    val totalPages: Int
+) {
+    val hasMore: Boolean get() = page < totalPages
+}

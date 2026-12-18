@@ -2,6 +2,9 @@ package com.arshhispro.moviebox.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import coil.Coil
+import coil.annotation.ExperimentalCoilApi
+import com.arshhispro.moviebox.ui.ThemeMode
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -26,6 +29,14 @@ object Store {
         return added
     }
 
+    fun removeFavorite(ctx: Context, type: String, id: Int) {
+        val key = "$type:$id"
+        val current = favoriteKeys(ctx).toMutableSet()
+        if (current.remove(key)) {
+            prefs(ctx).edit().putStringSet("favorites", current).apply()
+        }
+    }
+
     fun history(ctx: Context): List<HistoryEntry> {
         val raw = prefs(ctx).getString("history", null) ?: return emptyList()
         return runCatching {
@@ -36,25 +47,65 @@ object Store {
                     type = o.getString("type"),
                     id = o.getInt("id"),
                     title = o.getString("title"),
-                    posterPath = if (o.isNull("poster")) null else o.getString("poster"),
-                    timestamp = o.getLong("ts")
+                    posterPath = if (o.isNull("poster")) null else o.optString("poster").ifEmpty { null },
+                    timestamp = o.getLong("ts"),
+                    backdropPath = if (o.isNull("backdrop")) null else o.optString("backdrop").ifEmpty { null },
+                    seasonNumber = if (o.has("season") && !o.isNull("season")) o.optInt("season", 0).takeIf { it > 0 } else null,
+                    episodeNumber = if (o.has("episode") && !o.isNull("episode")) o.optInt("episode", 0).takeIf { it > 0 } else null,
+                    episodeName = if (o.has("epName") && !o.isNull("epName")) o.optString("epName").ifEmpty { null } else null
                 )
             }
         }.getOrDefault(emptyList())
     }
 
-    fun addHistory(ctx: Context, type: String, id: Int, title: String, posterPath: String?) {
+    fun addHistory(
+        ctx: Context,
+        type: String,
+        id: Int,
+        title: String,
+        posterPath: String?,
+        backdropPath: String? = null,
+        seasonNumber: Int? = null,
+        episodeNumber: Int? = null,
+        episodeName: String? = null
+    ) {
+        val existing = history(ctx).firstOrNull { it.type == type && it.id == id }
         val entries = history(ctx).filterNot { it.type == type && it.id == id }.toMutableList()
-        entries.add(0, HistoryEntry(type, id, title, posterPath, System.currentTimeMillis()))
+        entries.add(
+            0,
+            HistoryEntry(
+                type = type,
+                id = id,
+                title = title,
+                posterPath = posterPath ?: existing?.posterPath,
+                timestamp = System.currentTimeMillis(),
+                backdropPath = backdropPath ?: existing?.backdropPath,
+                seasonNumber = seasonNumber ?: existing?.seasonNumber,
+                episodeNumber = episodeNumber ?: existing?.episodeNumber,
+                episodeName = episodeName ?: existing?.episodeName
+            )
+        )
+        saveHistoryList(ctx, entries)
+    }
+
+    fun removeHistory(ctx: Context, type: String, id: Int) {
+        val entries = history(ctx).filterNot { it.type == type && it.id == id }
+        saveHistoryList(ctx, entries)
+    }
+
+    private fun saveHistoryList(ctx: Context, entries: List<HistoryEntry>) {
         val arr = JSONArray()
         entries.take(40).forEach { e ->
             arr.put(JSONObject().apply {
                 put("type", e.type)
                 put("id", e.id)
                 put("title", e.title)
-                if (e.posterPath == null) put("poster", JSONObject.NULL)
-                else put("poster", e.posterPath)
+                if (e.posterPath == null) put("poster", JSONObject.NULL) else put("poster", e.posterPath)
                 put("ts", e.timestamp)
+                if (e.backdropPath == null) put("backdrop", JSONObject.NULL) else put("backdrop", e.backdropPath)
+                if (e.seasonNumber == null) put("season", JSONObject.NULL) else put("season", e.seasonNumber)
+                if (e.episodeNumber == null) put("episode", JSONObject.NULL) else put("episode", e.episodeNumber)
+                if (e.episodeName == null) put("epName", JSONObject.NULL) else put("epName", e.episodeName)
             })
         }
         prefs(ctx).edit().putString("history", arr.toString()).apply()
@@ -71,6 +122,13 @@ object Store {
         prefs(ctx).edit().putString("server", id).apply()
     }
 
+    fun themeMode(ctx: Context): ThemeMode =
+        ThemeMode.fromKey(prefs(ctx).getString("theme_mode", ThemeMode.DARK.key))
+
+    fun setThemeMode(ctx: Context, mode: ThemeMode) {
+        prefs(ctx).edit().putString("theme_mode", mode.key).apply()
+    }
+
     fun lastQueries(ctx: Context): List<String> {
         val raw = prefs(ctx).getString("queries", null) ?: return emptyList()
         return runCatching {
@@ -85,7 +143,7 @@ object Store {
         val list = lastQueries(ctx).filterNot { it.equals(q, ignoreCase = true) }.toMutableList()
         list.add(0, q)
         val arr = JSONArray()
-        list.take(8).forEach { arr.put(it) }
+        list.take(10).forEach { arr.put(it) }
         prefs(ctx).edit().putString("queries", arr.toString()).apply()
     }
 
@@ -95,5 +153,14 @@ object Store {
 
     fun clearFavorites(ctx: Context) {
         prefs(ctx).edit().remove("favorites").apply()
+    }
+
+    @OptIn(ExperimentalCoilApi::class)
+    fun clearImageCache(ctx: Context) {
+        runCatching {
+            val loader = Coil.imageLoader(ctx)
+            loader.memoryCache?.clear()
+            loader.diskCache?.clear()
+        }
     }
 }
